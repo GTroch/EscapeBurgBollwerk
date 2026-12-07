@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escape Burg Bollwerk</title>
+<meta name="claude:search" content="Ein Escape-Game für die 7. Klasse zu Schutzmaßnahmen am Computer: Updates, Virenschutz, Firewall, sichere Passwörter, Zwei-Faktor-Authentifizierung, Phishing, VPN und Backups. Die Lernenden lösen acht Räume einer illustrierten Burg, sammeln Buchstaben auf Bannern und öffnen mit dem Lösungswort das Burgtor. Lernspiel, Breakout, Cybersicherheit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE spielerisch-abenteuerlich für 12- bis 13-Jährige, Erklärungen ruhig und klar
+   IDEA eine belagerte Burg: jede Schutzmaßnahme repariert einen Teil der Abwehr (Mauer, Tor, Wache, Schlüssel, Tunnel, Schatzkammer)
+   PICTURE die Burg mit 8 Bannern, die sich mit Lösungsbuchstaben füllen; die Gewitterwolke des Hackers verschwindet
+   COLOUR Himmelblau, Burgstein, Wappenrot als Akzent, Gold für Buchstaben; nachts dieselbe Burg im Mondlicht
+   TYPE MedievalSharp für Burg-Titel, Nunito für Text
+   LAYOUT Titel + Burg oben, Code-Leiste, Raumwahl, Raum mit Wissen links und Aufgabe rechts; Handy: alles untereinander */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10131c);--ink:light-dark(#18202e,#eef1f7);--mut:light-dark(#566074,#aab3c5);--card:light-dark(#f2f5fa,#1a1f2c);--line:light-dark(#d5dbe6,#2e3547);--blue:light-dark(#2152d9,#86a8ff);--red:light-dark(#c81e36,#ff6b7d);--gold:light-dark(#9a6b00,#ffc93c);--ok:light-dark(#14804a,#55d692);--okbg:light-dark(#e1f5e9,#14301f);--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fde7e9,#3a1820);--sky1:light-dark(#6fbdfc,#0b1733);--sky2:light-dark(#e4f4ff,#283c66);--stone:light-dark(#d3cabc,#77706a);--stone2:light-dark(#a99e8e,#524c46);--grass:light-dark(#5ba84a,#2d5a2a);--grass2:light-dark(#3f8a35,#1f421d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:MedievalSharp,Georgia,serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:8px 16px;color:inherit}
+button:focus-visible,input:focus-visible,.hs:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(var(--sky1),var(--sky2));padding-bottom:0}
+.tr{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between}
+.tr h1{font-size:clamp(32px,5vw,52px)}
+.story{margin:8px 0 0;max-width:62ch}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:color-mix(in srgb,var(--bg) 80%,transparent);border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px;white-space:nowrap}
+#castle{display:block;width:100%;height:auto;max-height:360px;margin-top:10px}
+#castle .fl{cursor:pointer}
+#castle .fl:hover path{filter:brightness(1.15)}
+.port{transition:transform 1.6s ease}
+.cloud{transition:opacity .8s}
+</style>
+<header class="band hero">
+  <div class="wrap">
+    <div class="tr">
+      <div>
+        <h1>Escape aus Burg Bollwerk</h1>
+        <p class="story">Hacker Malwarius hat die Abwehr deiner Burg – deines Computers – lahmgelegt und das Tor verriegelt. Repariere alle 8 Schutzanlagen. Jede gelöste Aufgabe hisst ein Banner mit einem Buchstaben. Mit dem Lösungswort öffnest du das Tor.</p>
+      </div>
+      <div class="stats">
+        <span class="pill" id="pTime">Zeit 0:00</span>
+        <span class="pill" id="pHint">Hinweise 0</span>
+        <span class="pill" id="pProg">0 von 8 Bannern</span>
+      </div>
+    </div>
+    <svg id="castle" viewBox="0 0 1000 340" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Burg mit acht Bannern, eines pro Raum"></svg>
+  </div>
+</header>
+
+<style>
+.codebar{background:var(--grass2);color:#fff;padding-block:14px}
+.codebar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.slots{display:flex;gap:6px;flex-wrap:wrap}
+.slot{width:44px;height:52px;border-radius:10px;background:rgba(0,0,0,.25);display:grid;place-items:center;font:28px MedievalSharp,serif;position:relative;color:#ffd75e}
+.slot small{position:absolute;top:2px;left:6px;font:700 12px Nunito,sans-serif;color:#dfe9d9}
+.slot.got{background:#7a1022;animation:pop .5s}
+@keyframes pop{50%{transform:scale(1.18)}}
+.codebar p{margin:0;font-weight:700}
+</style>
+<div class="band codebar"><div class="wrap"><p>Lösungsbuchstaben:</p><div class="slots" id="slots"></div></div></div>
+
+<style>
+.rooms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:820px){.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rt{display:flex;gap:12px;align-items:center;text-align:left;background:var(--card);border:2px solid var(--line);padding:12px;border-radius:16px}
+.rt svg{width:34px;height:34px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--blue)}
+.rt b{display:block;font-size:16px;line-height:1.2}
+.rt span{font-size:14px;color:var(--mut)}
+.rt.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
+.rt.done{background:var(--okbg)}
+.rt.done svg{color:var(--ok)}
+.sec-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:14px}
+.sec-h h2{font-size:32px}
+.sec-h p{margin:0;color:var(--mut)}
+</style>
+<main>
+<section class="band"><div class="wrap">
+  <div class="sec-h"><h2>Die acht Räume</h2><p>Reihenfolge frei wählbar. Tipp: Lies immer zuerst die Wissens-Rolle links.</p></div>
+  <div class="rooms" id="rooms"></div>
+</div></section>
+
+<style>
+.room{background:var(--card);border-top:4px solid var(--blue)}
+.rh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:16px}
+.rh h2{font-size:clamp(30px,4vw,44px)}
+.tag{font-size:13px;font-weight:900;border-radius:8px;padding:3px 9px;background:var(--okbg);color:var(--ok)}
+.tag.vt{background:light-dark(#fff1cc,#3a2e0c);color:var(--gold)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.panel h3{font-size:24px;margin-bottom:8px}
+.wis p,.wis li{max-width:68ch}
+.wis ul{padding-left:20px}
+.wis li{margin-bottom:4px}
+.ana{background:light-dark(#eaf1ff,#18244a);border-radius:12px;padding:10px 14px;margin:10px 0}
+.myth{background:var(--badbg);border-radius:12px;padding:10px 14px;margin:10px 0}
+.myth b{color:var(--bad)}
+.ti{margin-top:0}
+.sl{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.si{border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.si>p{margin:0 0 8px}
+.sh{font-weight:900;margin-top:6px}
+.ob{display:flex;flex-wrap:wrap;gap:6px}
+.op{background:var(--card);border:2px solid var(--line);font-weight:700;font-size:15px;text-align:left}
+.op.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.si.ok{border-color:var(--ok);background:var(--okbg)}
+.si.bad{border-color:var(--bad);background:var(--badbg)}
+.why{margin:8px 0 0!important;font-size:15px}
+.cb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.go{background:var(--blue);color:#fff;font-weight:900}
+.ghost{background:var(--card);border:2px solid var(--line);font-weight:700}
+.msg{font-weight:700;margin:10px 0 0}
+.msg.good{color:var(--ok)}.msg.no{color:var(--bad)}
+.hints p{background:light-dark(#fff6d8,#2f2810);border-radius:12px;padding:8px 12px;margin:8px 0 0}
+.reward{display:flex;gap:16px;align-items:center;background:var(--okbg);border:2px solid var(--ok);border-radius:16px;padding:14px;margin-top:14px}
+.reward .big{font:56px MedievalSharp,serif;color:var(--red);line-height:1}
+.mt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px}
+.mt button{background:var(--card);border:2px solid var(--line);text-align:left;font-size:15px;font-weight:700}
+.mt button.sel{border-color:var(--blue);background:light-dark(#e6edff,#1d2a55)}
+.mt button.ok{border-color:var(--ok);background:var(--okbg);cursor:default}
+.mt button.shake{animation:sh .35s;border-color:var(--bad)}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.demo{border:2px dashed var(--line);border-radius:14px;padding:12px 14px;margin-bottom:16px}
+.demo h4{margin:0 0 6px;font-size:17px}
+.sw{display:inline-flex;gap:8px;align-items:center;font-weight:700;min-height:44px}
+.sw input{width:22px;height:22px}
+.res{font-weight:700;margin:8px 0 0}
+#pw{width:100%;font:16px Nunito,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.meter{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;width:0;transition:width .3s,background .3s}
+.small{font-size:14px;color:var(--mut);margin:4px 0 0}
+.mail{border:2px solid var(--line);border-radius:14px;overflow:hidden;font-size:16px}
+.mh{background:var(--card);padding:10px 14px;border-bottom:1px solid var(--line)}
+.mh div{margin:2px 0}
+.mb{padding:6px 14px 12px}
+.hs{cursor:pointer;border-radius:4px;padding:1px 2px;border-bottom:2px dotted var(--mut)}
+.hs:hover{background:light-dark(#fff1b8,#3d3412)}
+.hs.f{background:var(--badbg);border-bottom:2px solid var(--bad)}
+.btnl{display:inline-block;background:#1f8f4e;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:900}
+.found{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.found li{background:var(--badbg);border-radius:10px;padding:6px 10px;font-size:15px}
+.net{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.nd{position:relative;z-index:1;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;font-size:14px;font-weight:700}
+.nd.off{opacity:.3}
+.tun{position:absolute;z-index:0;left:4%;width:68%;top:-6px;bottom:-6px;border-radius:18px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ok) 35%,transparent) 0 14px,color-mix(in srgb,var(--ok) 20%,transparent) 14px 28px);opacity:0;transition:opacity .5s}
+.net.vpn .tun{opacity:1;animation:flow 1.2s linear infinite}
+@keyframes flow{to{background-position:28px 0}}
+.see{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.see div{background:var(--card);border-radius:10px;padding:8px 10px;font-size:15px}
+.see code{overflow-wrap:anywhere}
+@media(max-width:600px){.mt,.see{grid-template-columns:minmax(0,1fr)}.nd{font-size:13px}}
+</style>
+<section class="band room" id="room" aria-live="polite"><div class="wrap" id="roomIn"></div></section>
+
+<style>
+.gate{background:linear-gradient(var(--stone2),color-mix(in srgb,var(--stone2) 60%,#000));color:#fff}
+.gate .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:800px){.gate .wrap{grid-template-columns:minmax(0,1fr)}}
+.gate h2{font-size:clamp(30px,4vw,44px)}
+.gf{display:flex;gap:8px;flex-wrap:wrap}
+#code{flex:1 1 220px;font:28px MedievalSharp,serif;letter-spacing:.15em;text-transform:uppercase;padding:8px 14px;border-radius:12px;border:3px solid #ffd75e;background:#2a2320;color:#ffd75e;min-height:56px}
+.gold{background:#ffd75e;color:#2a2320;font-weight:900;font-size:18px}
+#gmsg{font-weight:700;min-height:1.5em}
+</style>
+<section class="band gate"><div class="wrap">
+  <div>
+    <h2>Das Burgtor</h2>
+    <p>Hast du alle 8 Banner gehisst? Dann setze die Buchstaben in der Reihenfolge der Raumnummern zusammen und sprich das Lösungswort.</p>
+  </div>
+  <div>
+    <form class="gf" id="gform"><label for="code" class="pill" style="color:var(--ink)">Lösungswort</label><input id="code" autocomplete="off" maxlength="12" aria-label="Lösungswort"><button class="gold">Tor öffnen</button></form>
+    <p id="gmsg" aria-live="polite"></p>
+  </div>
+</div></section>
+
+<style>
+#win{background:linear-gradient(#ffe9a8,#fff8e3);color:#2a2320}
+#win h2{font-size:clamp(36px,5vw,56px)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;padding:0;list-style:none;counter-reset:r}
+.rules li{background:#fff;border-radius:14px;padding:10px 14px;border:2px solid #e9cf7d;counter-increment:r}
+.rules li::before{content:counter(r)". ";font-weight:900;color:#c81e36}
+.amp{display:flex;gap:8px;flex-wrap:wrap}
+.amp button{border:2px solid #d8c07a;background:#fff;font-weight:700;color:#2a2320}
+.amp button.on{background:#2a2320;color:#fff}
+</style>
+<section class="band" id="win" hidden><div class="wrap">
+  <h2>Das Tor ist offen – Burg Bollwerk ist sicher!</h2>
+  <p id="wstat"></p>
+  <h3 style="font-size:26px;margin:14px 0 8px">Deine 8 Schutzregeln für jeden Tag</h3>
+  <ol class="rules">
+    <li>Updates automatisch installieren – aber nur aus Einstellungen oder App-Store.</li>
+    <li>Virenschutz mit Echtzeitschutz eingeschaltet lassen.</li>
+    <li>Firewall an Computer und Router nie ausschalten.</li>
+    <li>Lange Passwörter, für jedes Konto ein eigenes, am besten im Passwortmanager.</li>
+    <li>Zwei-Faktor-Authentifizierung einschalten. Codes nie weitergeben.</li>
+    <li>Absender, Links und Anhänge prüfen, bevor du klickst.</li>
+    <li>Im fremden WLAN ein vertrauenswürdiges VPN nutzen.</li>
+    <li>Backups nach der 3-2-1-Regel machen und den Bildschirm sperren.</li>
+  </ol>
+  <h3 style="font-size:26px;margin:18px 0 8px">Exit-Ticket: Wie sicher fühlst du dich jetzt?</h3>
+  <div class="amp" id="amp"><button data-v="g">Grün: Ich kann alle 8 Regeln erklären.</button><button data-v="y">Gelb: Die meisten, bei manchen bin ich unsicher.</button><button data-v="r">Rot: Ich brauche noch Hilfe.</button></div>
+  <p id="ampm"></p>
+</div></section>
+
+<style>
+.teach details{background:var(--card);border-radius:16px;padding:12px 18px;border:1px solid var(--line)}
+.teach summary{font-weight:900;cursor:pointer;min-height:32px}
+.teach table{border-collapse:collapse;width:100%;font-size:15px}
+.teach td,.teach th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+footer{padding:20px max(4vw,16px);color:var(--mut);font-size:14px}
+</style>
+<section class="band teach"><div class="wrap">
+  <details>
+    <summary>Hinweise für die Lehrkraft (Lehrplanbezug, Lösung, Einsatz)</summary>
+    <p><b>Lehrplanbezug:</b> NT7 2.2 Chancen und Risiken digitaler Kommunikation – „Geräte schützen: Firewall, Virenschutz, sichere Passwörter“ sowie Gefahren durch gefälschte Identitäten. Räume mit dem Etikett <b>Vertiefung</b> (Updates, 2FA, VPN, Backup) gehen über den Lehrplan hinaus.</p>
+    <p><b>Prozessbezogene Kompetenzen:</b> Begründen und Bewerten (Schutzmaßnahmen auswählen und ihre Grenzen benennen), Strukturieren und Vernetzen (Bezug zu Client, Server, IP-Adresse aus NT7 2.1 und zu Schadsoftware), Kommunizieren und Kooperieren (Partnerarbeit, Exit-Ticket).</p>
+    <div class="scroll"><table>
+      <tr><th>Raum</th><th>Thema</th><th>Buchstabe</th><th>Niveau</th></tr>
+      <tr><td>1</td><td>Updates</td><td>B</td><td>★</td></tr>
+      <tr><td>2</td><td>Virenschutz</td><td>O</td><td>★★</td></tr>
+      <tr><td>3</td><td>Firewall</td><td>L</td><td>★</td></tr>
+      <tr><td>4</td><td>Passwörter</td><td>L</td><td>★</td></tr>
+      <tr><td>5</td><td>Zwei-Faktor-Authentifizierung</td><td>W</td><td>★★</td></tr>
+      <tr><td>6</td><td>Phishing</td><td>E</td><td>★★</td></tr>
+      <tr><td>7</td><td>VPN</td><td>R</td><td>★★★</td></tr>
+      <tr><td>8</td><td>Backup und Alltag</td><td>K</td><td>★★</td></tr>
+    </table></div>
+    <p><b>Lösungswort:</b> BOLLWERK</p>
+    <p><b>Einsatz:</b> Partnerarbeit (45–60 Minuten) oder als Gruppenpuzzle: Jede Gruppe übernimmt zwei Räume und erklärt sie danach den anderen. Gestufte Hinweise gibt es in jedem Raum. Der Fortschritt bleibt nur im Browser des jeweiligen Geräts gespeichert. Es werden keine Daten übertragen.</p>
+    <p><b>Sicherung:</b> Die 8 Schutzregeln am Ende eignen sich als Hefteintrag. Anschlussfrage für die nächste Stunde: „Welche Maßnahme schützt vor welcher Malware-Art?“</p>
+    <button class="ghost" id="reset">Spielstand auf diesem Gerät zurücksetzen</button>
+  </details>
+</div></section>
+</main>
+<footer>Burg Bollwerk · Informatik NT7 2.2 · Alle Namen, Firmen und Adressen im Spiel sind erfunden.</footer>
+
+<script>
+{
+const ICON={
+wall:'<path d="M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 6v4M6 10v4M12 10v4M18 10v4M9 14v4M15 14v4"/>',
+shield:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+gate:'<path d="M4 21V8l8-5 8 5v13M8 21v-6a4 4 0 0 1 8 0v6M8 17h8M10 13v8M14 13v8"/>',
+key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
+phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 18h4M9.5 9l2 2 3.5-3.5"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+tunnel:'<path d="M3 20v-8a9 9 0 0 1 18 0v8M7 20v-8a5 5 0 0 1 10 0v8"/>',
+chest:'<rect x="3" y="9" width="18" height="11" rx="1"/><path d="M3 9a9 5 0 0 1 18 0M3 13h18M11 12h2v3h-2z"/>'};
+
+const ROOMS=[
+{id:'upd',name:'Die rissige Mauer',topic:'Updates',vt:1,letter:'B',ico:'wall',
+wis:`<p>Stell dir vor, deine Burgmauer hat feine Risse. Du siehst sie nicht – aber Angreifer suchen genau danach.</p>
+<p>Bei Programmen heißen solche Risse <b>Sicherheitslücken</b>. Das sind Fehler im Programm, durch die Schadsoftware eindringen kann.</p>
+<p>Sobald der Hersteller eine Lücke kennt, repariert er sie. Die Reparatur kommt als <b>Update</b> zu dir (auch <b>Patch</b>, englisch für „Flicken“). Wer nicht aktualisiert, lässt den Riss offen. Schlimmer noch: Nach dem Update kennen auch die Angreifer die Lücke.</p>
+<div class="ana"><b>So machst du es richtig</b><ul><li>Automatische Updates einschalten: Betriebssystem, Browser, Apps, Spiele, Router.</li><li>Updates nur dort holen, wo das Programm sie selbst anbietet: Einstellungen, Programm-Menü, App-Store.</li><li>Nie über Pop-ups auf Webseiten, E-Mail-Anhänge oder Anrufe.</li></ul></div>
+<div class="myth"><b>Fehlvorstellung:</b> „Updates bringen nur neue Funktionen, die brauche ich nicht.“ – Meist sind sie vor allem Sicherheitsreparaturen.</div>`,
+intro:'Sechs Update-Meldungen erreichen die Burg. Welche sind echt, welche sind eine Falle von Malwarius?',
+opts:['Installieren','Falle – ignorieren'],
+items:[
+{t:'Die Windows-Einstellungen melden: „Ein Sicherheitsupdate ist bereit.“',a:0,why:'Echt: Die Meldung kommt vom Betriebssystem selbst.'},
+{t:'Pop-up auf einer Streaming-Seite: „Dein Video-Player ist veraltet! Jetzt player_update.exe herunterladen.“',a:1,why:'Falle: Eine Webseite kann deinen Computer nicht prüfen. Solche „Updates“ sind oft Trojaner.'},
+{t:'Im Menü deines Browsers steht: „Neu starten, um das Update abzuschließen.“',a:0,why:'Echt: Der Browser aktualisiert sich selbst über sein eigenes Menü.'},
+{t:'E-Mail vom „Support-Team“: „Öffne sofort den Anhang Sicherheitsupdate.zip, sonst wird dein PC gesperrt.“',a:1,why:'Falle: Echte Updates kommen nie als E-Mail-Anhang. Der Zeitdruck ist ein Betrugstrick.'},
+{t:'Der App-Store bietet ein Update für deinen Messenger an.',a:0,why:'Echt: Der offizielle App-Store ist die richtige Quelle.'},
+{t:'Ein Anruf: „Hier ist der Computer-Support. Wir müssen per Fernzugriff ein Update auf deinen PC spielen.“',a:1,why:'Falle: Echter Support ruft nie ungefragt an. Mit Fernzugriff hätte der Anrufer die Kontrolle über deinen PC.'}],
+hints:['Frag dich bei jeder Meldung: Kommt sie vom Programm selbst oder von außen?','Genau drei Meldungen sind echt. Sie kommen aus den Einstellungen, dem Browser-Menü oder dem App-Store.']},
+
+{id:'av',name:'Die Wache mit dem Steckbrief-Buch',topic:'Virenschutz',letter:'O',ico:'shield',type:'match',
+wis:`<p>Ein <b>Virenschutzprogramm</b> (Antivirenprogramm) arbeitet wie eine Burgwache mit einem dicken Buch voller Steckbriefe.</p>
+<p>Jede bekannte Schadsoftware hat einen typischen „Fingerabdruck“, die <b>Signatur</b>. Die Wache vergleicht jede Datei mit ihrem Buch.</p>
+<p>Neue Schadsoftware steht aber noch nicht im Buch. Deshalb achtet guter Virenschutz zusätzlich auf <b>verdächtiges Verhalten</b>. Beispiel: Ein Programm verschlüsselt plötzlich hunderte Dateien.</p>
+<p>Findet die Wache etwas, sperrt sie die Datei in die <b>Quarantäne</b>. Dort kann sie keinen Schaden anrichten.</p>
+<div class="ana"><b>So machst du es richtig</b><ul><li>Echtzeitschutz eingeschaltet lassen.</li><li>Signaturen aktuell halten – das passiert über Updates.</li><li>Nur ein Virenschutz gleichzeitig, zwei stören sich gegenseitig.</li><li>Windows bringt mit Microsoft Defender schon einen Virenschutz mit.</li></ul></div>
+<div class="myth"><b>Fehlvorstellung:</b> „Ich habe Virenschutz, mir kann nichts passieren.“ – Kein Programm erkennt alles. Dein eigenes Verhalten ist die wichtigste Wache.</div>`,
+intro:'Ordne jedem Fachbegriff die passende Erklärung zu: Erst den Begriff anklicken, dann die Erklärung.',
+pairs:[['Signatur','Typischer „Fingerabdruck“ einer bekannten Schadsoftware'],['Quarantäne','Abgesperrter Bereich, in dem verdächtige Dateien nichts anrichten können'],['Echtzeitschutz','Prüft Dateien sofort beim Herunterladen oder Öffnen'],['Vollständiger Scan','Durchsucht alle Dateien auf dem Gerät nacheinander'],['Verhaltenserkennung','Erkennt auch neue Schadsoftware an verdächtigen Aktionen'],['Signatur-Update','Bringt das Steckbrief-Buch auf den neuesten Stand']],
+hints:['Quarantäne kennst du aus der Medizin: Kranke werden von Gesunden getrennt.','„Echtzeit“ heißt: in genau dem Moment, in dem etwas passiert. Ein Scan dagegen läuft über alle Dateien.']},
+
+{id:'fw',name:'Das Burgtor',topic:'Firewall',letter:'L',ico:'gate',
+wis:`<p>Aus dem Thema Client und Server weißt du: Daten reisen in kleinen Paketen durchs Internet.</p>
+<p>Die <b>Firewall</b> (englisch für „Brandschutzmauer“) ist die Torwache deiner Burg. Sie kontrolliert jede Verbindung, die hinein oder hinaus will, nach festen Regeln.</p>
+<div class="ana"><b>Die Regeln der Torwache</b><ul><li><b>Regel 1:</b> Antworten auf etwas, das du selbst angefragt hast, dürfen herein. Beispiel: die Webseite, die du aufrufst.</li><li><b>Regel 2:</b> Fremde, die ungefragt von außen eine Verbindung zu deinem Gerät aufbauen wollen, bleiben draußen.</li><li><b>Regel 3:</b> Unbekannte Programme, die heimlich Daten nach draußen senden wollen, werden gestoppt.</li></ul></div>
+<p>Eine Firewall steckt im Betriebssystem und in deinem WLAN-Router. Lass beide eingeschaltet.</p>
+<div class="myth"><b>Grenze:</b> Lädst du selbst eine verseuchte Datei herunter, hast du das Tor selbst geöffnet. Ob eine Datei gefährlich ist, prüft der Virenschutz. Deshalb braucht die Burg beide.</div>`,
+intro:'Du bist die Torwache. Sechs Pakete stehen vor dem Tor. Durchlassen oder blockieren? Denk an die drei Regeln.',
+opts:['Durchlassen','Blockieren'],
+items:[
+{t:'Die Webseite deiner Schule schickt die Seite, die du gerade aufgerufen hast.',a:0,why:'Regel 1: Du hast die Seite selbst angefragt.'},
+{t:'Ein unbekannter Rechner aus dem Internet will ungefragt eine Verbindung zu deinem Laptop aufbauen.',a:1,why:'Regel 2: Ungefragte Verbindungen von außen bleiben draußen.'},
+{t:'Das unbekannte Programm „gratis_skins.exe“ will heimlich Daten an einen fremden Server senden.',a:1,why:'Regel 3: Unbekannte Programme senden nichts heimlich nach draußen.'},
+{t:'Deine Musik-App, die du gestartet hast, lädt das Lied, das du ausgewählt hast.',a:0,why:'Regel 1: Antwort auf deine eigene Anfrage.'},
+{t:'Tausende Anfragen pro Sekunde von unbekannten Adressen prasseln auf deinen Router ein.',a:1,why:'Regel 2: Das ist ein Angriff, der das Gerät überlasten soll.'},
+{t:'Der Update-Server deines Betriebssystems liefert das Update, das dein Computer angefordert hat.',a:0,why:'Regel 1: Dein Computer hat das Update selbst angefragt.'}],
+hints:['Frag bei jedem Paket: Wer hat zuerst gefragt – du oder jemand Fremdes?','Drei Pakete dürfen herein: alle, die eine Antwort auf deine eigene Anfrage sind.']},
+
+{id:'pw',name:'Der Schlüsselbund',topic:'Sichere Passwörter',letter:'L',ico:'key',
+wis:`<p>Ein Passwort ist der Schlüssel zu deinem Konto. Angreifer probieren mit Programmen Milliarden Schlüssel pro Sekunde. Zuerst nehmen sie Listen beliebter Passwörter und Wörter aus dem Wörterbuch.</p>
+<div class="ana"><b>So baust du einen starken Schlüssel</b><ul><li><b>Länge schlägt Kompliziertheit:</b> Jedes zusätzliche Zeichen vervielfacht die Möglichkeiten. Nimm mindestens 12 Zeichen.</li><li><b>Passphrase:</b> 4 bis 5 zufällige Wörter, z. B. <code>Kakao-Leiter-Mond-Fahrrad</code>.</li><li><b>Satzmethode:</b> „Meine Katze Hanna isst 7 Kekse hinter 2 Bäumen!“ wird zu <code>MKHi7Kh2B!</code> – und noch ein paar Zeichen länger.</li><li><b>Für jedes Konto ein eigenes Passwort.</b> Sonst öffnet ein geklauter Schlüssel alle Türen.</li><li><b>Passwortmanager</b> = Schlüsseltresor. Er merkt sich alle Passwörter, du merkst dir nur eines.</li><li>Keine Namen, Geburtstage, Haustiere. Nie weitergeben, auch nicht an Freunde.</li></ul></div>
+<div class="myth"><b>Fehlvorstellung:</b> „<code>P@ssw0rt</code> ist sicher, weil Sonderzeichen drin sind.“ – Angreifer-Programme kennen diese Tauschtricks längst.</div>`,
+extra:`<div class="demo"><h4>Passwort-Prüfstand</h4><label for="pw">Teste ein ausgedachtes Passwort. Gib hier nie dein echtes Passwort ein!</label><input id="pw" autocomplete="off" spellcheck="false" placeholder="z. B. Mond-Tiger-Wolke-Gitarre"><div class="meter"><i id="pwm"></i></div><p id="pwt" class="res">Noch nichts eingegeben.</p><p class="small">Grobe Schätzung bei 10 Milliarden Versuchen pro Sekunde.</p></div>`,
+intro:'Malwarius hat sieben Schlüssel gefunden. Welche halten seinem Rateprogramm stand?',
+opts:['Schwach','Stark'],
+items:[
+{t:'<code>hallo123</code>',a:0,why:'Steht in jeder Liste beliebter Passwörter.'},
+{t:'<code>Kakao-Leiter-Mond-Fahrrad</code>',a:1,why:'Lange Passphrase aus zufälligen Wörtern: 25 Zeichen.'},
+{t:'<code>Sommer2025!</code>',a:0,why:'Typisches Muster: Wort + Jahreszahl + Ausrufezeichen. Wird früh geraten.'},
+{t:'<code>P@ssw0rt</code>',a:0,why:'Bekanntes Wort mit bekannten Tauschtricks (a→@, o→0).'},
+{t:'<code>MKHi7Kh2B!dSh#</code>',a:1,why:'Satzmethode: zufällig wirkend, 14 Zeichen, alle Zeichenarten.'},
+{t:'<code>Luca2013</code>',a:0,why:'Name + Geburtsjahr findet man oft in sozialen Netzwerken.'},
+{t:'<code>qwertz</code>',a:0,why:'Tastaturreihe, kurz – in Sekundenbruchteilen geknackt.'}],
+hints:['Probier die Passwörter im Prüfstand oben aus.','Nur zwei Schlüssel sind stark: die lange Wörterkette und der Satz-Schlüssel.']},
+
+{id:'2fa',name:'Die zwei Schlüssel',topic:'Zwei-Faktor-Authentifizierung',vt:1,letter:'W',ico:'phone',
+wis:`<p>Stell dir eine Schatztruhe mit zwei verschiedenen Schlössern vor. Ein Dieb mit nur einem Schlüssel kommt nicht an den Schatz.</p>
+<p>Bei der <b>Zwei-Faktor-Authentifizierung (2FA)</b> beweist du beim Anmelden auf zwei verschiedene Arten, dass du es bist. Es gibt drei Arten von Beweisen, die <b>Faktoren</b>:</p>
+<ul><li><b>Wissen</b> – etwas, das nur du weißt: Passwort, PIN.</li><li><b>Besitz</b> – etwas, das nur du hast: dein Handy mit Code-App oder SMS-Code, ein Sicherheitsschlüssel.</li><li><b>Sein</b> – etwas, das du bist: Fingerabdruck, Gesicht.</li></ul>
+<div class="ana"><b>Kennst du schon:</b> Am Geldautomaten brauchst du die Karte (Besitz) und die PIN (Wissen). Das ist 2FA.</div>
+<p><b>Warum ist das so wichtig?</b> Passwörter werden durch Datenlecks oder Phishing gestohlen, oft ohne dass du es merkst. Mit 2FA reicht das gestohlene Passwort allein nicht.</p>
+<div class="myth"><b>Merke:</b> Echte 2FA braucht zwei <i>verschiedene</i> Arten. Zwei Passwörter sind keine 2FA. Den Code gibst du nur selbst auf der echten Anmeldeseite ein. Wer anruft oder schreibt und nach dem Code fragt, ist ein Betrüger. Bekommst du einen Code, ohne dich anzumelden? Dann kennt jemand dein Passwort – sofort ändern!</div>`,
+extra:`<div class="demo"><h4>Angriffs-Simulator</h4><p style="margin:0 0 6px">Malwarius hat dein Passwort aus einem Datenleck. Kommt er in dein Konto?</p><label class="sw"><input type="checkbox" id="fa"> 2FA eingeschaltet</label> <button class="go" id="atk">Angriff starten</button><p id="atr" class="res"></p></div>`,
+intro:'Teil A: Welche Art von Faktor ist das? Teil B: Ist das echte 2FA?',
+items:[
+{head:'Teil A: Wissen, Besitz oder Sein?'},
+{t:'Passwort',o:['Wissen','Besitz','Sein'],a:0,why:'Etwas, das nur du weißt.'},
+{t:'Fingerabdruck',o:['Wissen','Besitz','Sein'],a:2,why:'Ein Körpermerkmal.'},
+{t:'Code aus der Authenticator-App auf deinem Handy',o:['Wissen','Besitz','Sein'],a:1,why:'Nur wer das Handy hat, sieht den Code.'},
+{t:'Antwort auf die Sicherheitsfrage „Wie hieß dein erstes Haustier?“',o:['Wissen','Besitz','Sein'],a:0,why:'Wissen – und oft leicht herauszufinden.'},
+{t:'Sicherheitsschlüssel (kleiner USB-Stick)',o:['Wissen','Besitz','Sein'],a:1,why:'Ein Gegenstand, den du besitzt.'},
+{t:'Gesichtserkennung',o:['Wissen','Besitz','Sein'],a:2,why:'Ein Körpermerkmal.'},
+{head:'Teil B: Echte 2FA?'},
+{t:'Passwort + Code aus der App',o:['Echte 2FA','Keine 2FA'],a:0,why:'Wissen + Besitz.'},
+{t:'Passwort + Sicherheitsfrage',o:['Echte 2FA','Keine 2FA'],a:1,why:'Zweimal Wissen – wer das eine ausspioniert, findet oft auch das andere.'},
+{t:'Bankkarte + PIN',o:['Echte 2FA','Keine 2FA'],a:0,why:'Besitz + Wissen.'},
+{t:'Passwort zweimal hintereinander eintippen',o:['Echte 2FA','Keine 2FA'],a:1,why:'Das ist derselbe Faktor zweimal.'}],
+hints:['Frag dich: Muss ich es wissen, haben oder sein?','In Teil B sind genau zwei Kombinationen echte 2FA: dort, wo zwei verschiedene Arten zusammenkommen.']},
+
+{id:'phi',name:'Der falsche Bote',topic:'Phishing erkennen',letter:'E',ico:'mail',type:'hot',need:5,
+wis:`<p>Ein Bote kommt ans Burgtor. Er trägt ein Wappen, das echt aussieht. Doch er ist ein Spion von Malwarius.</p>
+<p>Genau so funktioniert <b>Phishing</b> (gesprochen „Fisching“, von „password fishing“). Betrüger schicken E-Mails oder Nachrichten, die aussehen wie von deiner Bank, einem Paketdienst oder einer Spieleplattform. Ihr Ziel: dein Passwort stehlen oder dir Schadsoftware unterschieben. Das ist eine <b>gefälschte Identität</b>.</p>
+<div class="ana"><b>Woran du falsche Boten erkennst</b><ul><li>Zeitdruck und Drohungen: „sofort“, „in 24 Stunden gelöscht“.</li><li>Absenderadresse passt nicht zur Firma. Lies sie Buchstabe für Buchstabe.</li><li>Unpersönliche Anrede statt deines Namens.</li><li>Du sollst dein Passwort eingeben oder schicken. Echte Firmen verlangen das nie per E-Mail.</li><li>Link führt woanders hin. Am PC: Maus darüber halten und Ziel prüfen, ohne zu klicken.</li><li>Anhänge wie <code>.exe</code> oder <code>.zip</code>, Rechtschreibfehler.</li></ul></div>
+<div class="myth"><b>Fehlvorstellung:</b> „Das Schloss-Symbol und https bedeuten, dass die Seite ehrlich ist.“ – Das Schloss zeigt nur: Die Verbindung ist verschlüsselt. Auch Betrüger-Seiten haben ein Schloss.</div>
+<p>Programme lädst du nur von der offiziellen Herstellerseite oder aus dem App-Store herunter.</p>`,
+intro:'Diese E-Mail ist ein falscher Bote. Klicke auf die verdächtigen Stellen. Finde mindestens 5 von 7 Warnzeichen.',
+mail:`<div class="mail"><div class="mh"><div><b>Von:</b> <span class="hs" data-k="abs" tabindex="0">GameVerse Support &lt;sicherheit@gamevers3-login.xyz&gt;</span></div><div><b>An:</b> <span class="hs" data-k="n1" tabindex="0">dich</span></div><div><b>Betreff:</b> <span class="hs" data-k="betr" tabindex="0">DRINGEND!!! Dein Konto wird in 24 Stunden gelöscht</span></div></div>
+<div class="mb"><p><span class="hs" data-k="anr" tabindex="0">Hallo lieber Spieler,</span></p><p><span class="hs" data-k="n2" tabindex="0">wir haben ungewöhnliche Anmeldungen bei deinem Konto bemerkt.</span> <span class="hs" data-k="pw" tabindex="0">Bestätige jetzt dein Passwort und deine E-Mail-Adresse, sonst verlierst du alle Items und Skins.</span></p><p><span class="hs btnl" data-k="link" tabindex="0">Konto jetzt retten</span></p><p>Anhang: <span class="hs" data-k="anh" tabindex="0">Sicherheitsupdate.zip.exe</span></p><p><span class="hs" data-k="gr" tabindex="0">Mit freundliche Grüße</span><br><span class="hs" data-k="n3" tabindex="0">Dein GameVerse-Team</span></p></div></div><ul class="found" id="found"></ul>`,
+flags:{abs:'Absender: „gamevers3-login.xyz“ – die 3 statt e und die fremde Endung verraten die Fälschung.',betr:'Betreff: Zeitdruck und Drohung sollen dich zum schnellen Klicken bringen.',anr:'Anrede: unpersönlich. Deine echte Plattform kennt deinen Namen.',pw:'Passwort-Abfrage: Echte Firmen verlangen nie dein Passwort per E-Mail.',link:'Link: Das Ziel ist http://gamevers3-login.xyz/konto-retten – eine fremde Seite.',anh:'Anhang: „.zip.exe“ ist ein Programm, das sich als Archiv tarnt.',gr:'Rechtschreibfehler: „Mit freundliche Grüße“ – oft ein Zeichen für Betrug.'},
+neutral:'Diese Stelle ist hier unauffällig. Such weiter!',
+hints:['Lies die Absenderadresse ganz genau. Und: Was soll der Empfänger tun?','Achte auch auf den Betreff, die Anrede, den Anhang und den letzten Gruß.']},
+
+{id:'vpn',name:'Der Geheimtunnel',topic:'VPN',vt:1,letter:'R',ico:'tunnel',
+wis:`<p>Du sitzt im Café am Bahnhof im offenen WLAN „Free_Cafe_WiFi“. Viele Menschen teilen sich dieses Netz. Der Betreiber – oder ein Angreifer mit einem gefälschten Hotspot gleichen Namens – kann sehen, welche Seiten du besuchst.</p>
+<p>Die meisten Webseiten nutzen zwar https. Dann ist der Inhalt verschlüsselt. Aber <i>wohin</i> du surfst, bleibt sichtbar.</p>
+<p>Ein <b>VPN</b> (Virtual Private Network, „virtuelles privates Netz“) baut einen verschlüsselten <b>Tunnel</b> von deinem Gerät zu einem VPN-Server. Alle Daten laufen durch den Tunnel. Erst am VPN-Server geht es ins offene Internet.</p>
+<div class="ana"><b>Vorteile</b><ul><li>Im fremden WLAN sieht ein Lauscher nur unlesbaren Datensalat.</li><li>Webseiten sehen die IP-Adresse des VPN-Servers statt deiner. Dein Standort bleibt verborgen.</li><li>Von zu Hause sicher ins Schul- oder Firmennetz – dafür wurden VPNs ursprünglich erfunden.</li></ul></div>
+<div class="myth"><b>Grenzen:</b> Ein VPN schützt nicht vor Viren, Phishing oder schwachen Passwörtern. Der VPN-Anbieter kann jetzt selbst sehen, wohin du surfst – du musst ihm vertrauen. Manche Gratis-VPNs verdienen Geld mit deinen Daten. Und wenn du dich einloggst, weiß die Seite trotzdem, wer du bist.</div>`,
+extra:`<div class="demo"><h4>Café-Simulator</h4><label class="sw"><input type="checkbox" id="vp"> VPN einschalten</label><div class="net" id="net"><div class="tun"></div><div class="nd">Dein Laptop</div><div class="nd">Café-WLAN<br>(Lauscher)</div><div class="nd off" id="vs">VPN-Server</div><div class="nd">Webseite</div></div><div class="see"><div><b>Der Lauscher sieht:</b><br><span id="s1"></span></div><div><b>Die Webseite sieht:</b><br><span id="s2"></span></div></div></div>`,
+intro:'Stimmt das oder stimmt das nicht? Nutze den Café-Simulator.',
+opts:['Stimmt','Stimmt nicht'],
+items:[
+{t:'Im offenen Café-WLAN verschlüsselt ein VPN deine Verbindung bis zum VPN-Server.',a:0,why:'Genau das ist der Tunnel.'},
+{t:'Mit VPN kann dir kein Virus mehr etwas anhaben.',a:1,why:'Ein VPN prüft keine Dateien. Dafür brauchst du Virenschutz.'},
+{t:'Webseiten sehen mit VPN die IP-Adresse des VPN-Servers statt deiner.',a:0,why:'Der VPN-Server stellt die Anfrage stellvertretend für dich.'},
+{t:'Mit VPN bist du komplett anonym, auch wenn du dich in deinem Social-Media-Konto anmeldest.',a:1,why:'Mit dem Login weiß die Plattform genau, wer du bist.'},
+{t:'Der VPN-Anbieter könnte sehen, welche Seiten du besuchst.',a:0,why:'Am Tunnelende sieht er deinen Verkehr. Deshalb muss er vertrauenswürdig sein.'},
+{t:'Jedes kostenlose VPN aus einer Werbeanzeige ist genauso vertrauenswürdig wie ein geprüftes.',a:1,why:'Manche Gratis-VPNs verkaufen Daten oder zeigen Werbung. Lieber ein geprüftes, z. B. das deiner Schule.'}],
+hints:['Schalte im Simulator das VPN ein und aus. Was ändert sich beim Lauscher, was bei der Webseite?','Drei Aussagen stimmen. Ein VPN ist ein Tunnel, kein Virenschutz und keine Tarnkappe.']},
+
+{id:'bak',name:'Die Schatzkammer',topic:'Backup und Alltag',vt:1,letter:'K',ico:'chest',
+wis:`<p>Was wäre, wenn Ransomware alle deine Fotos verschlüsselt? Oder das Handy ins Wasser fällt? Ohne Kopie ist alles weg.</p>
+<p>Ein <b>Backup</b> ist eine Sicherheitskopie deiner Daten – wie eine zweite Schatzkammer an einem geheimen Ort.</p>
+<div class="ana"><b>Die 3-2-1-Regel</b><ul><li><b>3</b> Kopien deiner wichtigen Daten (Original + 2 Backups).</li><li><b>2</b> verschiedene Speichermedien, z. B. Laptop und externe Festplatte.</li><li><b>1</b> Kopie an einem anderen Ort, z. B. in der Cloud oder bei Verwandten.</li></ul>Externe Festplatte nach dem Sichern abstecken. Sonst verschlüsselt Ransomware sie gleich mit.</div>
+<p><b>Gute Gewohnheiten im Alltag</b></p>
+<ul><li>Bildschirm sperren, wenn du weggehst (Windows: Windows-Taste + L).</li><li>An Schul-PCs immer abmelden.</li><li>Im Alltag mit einem normalen Benutzerkonto arbeiten, nicht als Administrator. Dann kann Schadsoftware weniger verändern.</li><li>Apps nur aus offiziellen Stores installieren.</li></ul>
+<div class="myth"><b>Fehlvorstellung:</b> „Gelöschte Bilder sind weg.“ – Nicht unbedingt: Kopien können in Papierkorb, Cloud oder bei anderen liegen. Und umgekehrt: Ohne Backup bekommst du kaputte Daten oft nie wieder.</div>`,
+intro:'Fünf Situationen aus dem Burg-Alltag. Wähle jeweils die beste Antwort.',
+items:[
+{t:'Ransomware hat Lenis Laptop verschlüsselt. Was rettet ihre Fotos am besten?',o:['Lösegeld zahlen','Backup auf einer externen Festplatte, die nach dem Sichern abgesteckt wurde','Laptop neu starten'],a:1,why:'Ein getrenntes Backup kann die Ransomware nicht erreichen. Lösegeld zu zahlen garantiert nichts.'},
+{t:'Was bedeutet die 3-2-1-Regel?',o:['3 Kopien, 2 verschiedene Speichermedien, 1 Kopie an einem anderen Ort','3 Passwörter, 2 Geräte, 1 Virenschutz','Alle 3 Tage 2 Backups um 1 Uhr'],a:0,why:'So überlebt mindestens eine Kopie Brand, Diebstahl und Ransomware.'},
+{t:'Du gehst im Computerraum kurz zum Drucker.',o:['Einfach laufen lassen, dauert ja nur kurz','Bildschirm sperren (Windows-Taste + L)','Nur den Monitor ausschalten'],a:1,why:'In wenigen Sekunden kann jemand in deinem Namen Nachrichten schreiben.'},
+{t:'Mit welchem Benutzerkonto arbeitest du im Alltag am PC?',o:['Administrator-Konto, damit alles klappt','Normales Benutzerkonto ohne Admin-Rechte','Gastkonto ohne Passwort'],a:1,why:'Startet versehentlich Schadsoftware, hat sie nur wenige Rechte.'},
+{t:'Die Backup-Festplatte bleibt immer am Laptop eingesteckt. Ist das ein Problem?',o:['Nein, so ist das Backup immer aktuell','Ja: Ransomware kann die Festplatte gleich mitverschlüsseln','Ja: Die Festplatte wird zu warm'],a:1,why:'Was angeschlossen ist, kann Schadsoftware erreichen.'}],
+hints:['Denk an das Malware-Museum: Was macht Ransomware mit allem, was sie erreichen kann?','Die richtige Antwort ist jedes Mal die, die eine Kopie oder dein Konto vor fremdem Zugriff schützt.']}
+];
+
+const KEY='bollwerk-v1';
+let st={solved:[],hints:{},start:Date.now(),end:null,cur:0,amp:''};
+const $=s=>document.querySelector(s);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const solved=id=>st.solved.includes(id);
+const totalHints=()=>Object.values(st.hints).reduce((a,b)=>a+b,0);
+
+function castle(){
+  const n=st.solved.length,all=!!st.end;
+  const T=[{x:90,w:110,t:90},{x:300,w:90,t:120},{x:610,w:90,t:120},{x:800,w:110,t:90}];
+  let g='<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient><clipPath id="ac"><path d="M445 300V250a55 55 0 0 1 110 0v50z"/></clipPath></defs>';
+  g+='<circle cx="880" cy="'+(all?60:300)+'" r="34" style="fill:#ffd75e;transition:cy 1.5s" opacity=".95"/>';
+  g+='<path d="M0 290 Q250 250 500 280 T1000 270 V340 H0Z" style="fill:var(--grass2)" opacity=".7"/>';
+  let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+  g+='<rect x="160" y="180" width="680" height="120" style="fill:var(--stone)"/>';
+  for(let i=0;i<40;i++){const x=170+rnd()*640,y=190+rnd()*95;g+='<rect x="'+x.toFixed(0)+'" y="'+y.toFixed(0)+'" width="26" height="11" rx="2" style="fill:var(--stone2)" opacity=".35"/>'}
+  for(let x=160;x<840;x+=34)g+='<rect x="'+x+'" y="166" width="20" height="16" style="fill:var(--stone)"/>';
+  T.forEach(t=>{
+    g+='<rect x="'+t.x+'" y="'+t.t+'" width="'+t.w+'" height="'+(300-t.t)+'" style="fill:var(--stone)"/>';
+    g+='<rect x="'+(t.x+t.w*.68)+'" y="'+t.t+'" width="'+(t.w*.32)+'" height="'+(300-t.t)+'" style="fill:var(--stone2)" opacity=".55"/>';
+    for(let x=t.x;x<t.x+t.w-4;x+=t.w/4)g+='<rect x="'+x+'" y="'+(t.t-14)+'" width="'+(t.w/8)+'" height="15" style="fill:var(--stone)"/>';
+    const cx=t.x+t.w/2-8;g+='<path d="M'+cx+' '+(t.t+70)+'v-16a8 8 0 0 1 16 0v16z" fill="#2a2320"/><path d="M'+cx+' '+(t.t+140)+'v-16a8 8 0 0 1 16 0v16z" fill="#2a2320"/>';
+  });
+  g+='<path d="M445 300V250a55 55 0 0 1 110 0v50z" fill="#1c1714"/>';
+  g+='<g clip-path="url(#ac)"><g class="port" style="transform:translateY('+(all?-110:0)+'px)">';
+  for(let x=452;x<555;x+=14)g+='<rect x="'+x+'" y="190" width="5" height="112" fill="#6b5b4a"/>';
+  for(let y=210;y<300;y+=18)g+='<rect x="445" y="'+y+'" width="110" height="5" fill="#6b5b4a"/>';
+  g+='</g></g>';
+  g+='<path d="M0 305 Q500 285 1000 305 V340 H0Z" style="fill:var(--grass)"/><path d="M470 300h60l22 40h-104z" fill="#b8a27c" opacity=".8"/>';
+  const P=[[100,90],[150,90],[305,120],[345,120],[615,120],[655,120],[810,90],[860,90]];
+  P.forEach(([x,y],i)=>{const r=ROOMS[i],d=solved(r.id),ty=y-62;
+    g+='<g class="fl" data-r="'+i+'"><title>Raum '+(i+1)+': '+r.topic+'</title><rect x="'+(x-2)+'" y="'+ty+'" width="4" height="'+(y-ty-12)+'" fill="#4a3c30"/><circle cx="'+x+'" cy="'+ty+'" r="4" fill="#ffd75e"/>';
+    g+='<path d="M'+(x+2)+' '+(ty+4)+'h42l-9 15 9 15h-42z" fill="'+(d?'#c81e36':'#8d8a86')+'"/>';
+    g+='<text x="'+(x+19)+'" y="'+(ty+27)+'" text-anchor="middle" font-family="MedievalSharp,serif" font-size="'+(d?24:18)+'" fill="'+(d?'#ffd75e':'#eee')+'">'+(d?r.letter:i+1)+'</text></g>';
+  });
+  const op=all?0:Math.max(.08,1-n/8);
+  g+='<g class="cloud" style="opacity:'+op+'"><g fill="#3b3346"><circle cx="470" cy="70" r="34"/><circle cx="515" cy="56" r="40"/><circle cx="560" cy="74" r="30"/><rect x="440" y="70" width="150" height="34" rx="17"/></g><circle cx="500" cy="74" r="5" fill="#ff4d5e"/><circle cx="530" cy="74" r="5" fill="#ff4d5e"/>';
+  for(let i=0;i<6;i++)g+='<rect x="'+(450+i*24)+'" y="'+(110+(i%3)*8)+'" width="8" height="8" fill="#ff4d5e" opacity=".7"/>';
+  g+='<text x="515" y="30" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="16" style="fill:var(--ink);paint-order:stroke;stroke:var(--sky1);stroke-width:4px">Malwarius</text></g>';
+  const sv=$('#castle');sv.innerHTML=g;
+  sv.querySelectorAll('.fl').forEach(f=>f.addEventListener('click',()=>{open(+f.dataset.r);$('#room').scrollIntoView({behavior:'smooth'})}));
+}
+
+function chrome(){
+  castle();
+  $('#slots').innerHTML=ROOMS.map((r,i)=>'<div class="slot'+(solved(r.id)?' got':'')+'"><small>'+(i+1)+'</small>'+(solved(r.id)?r.letter:'')+'</div>').join('');
+  $('#rooms').innerHTML=ROOMS.map((r,i)=>'<button class="rt'+(i===st.cur?' on':'')+(solved(r.id)?' done':'')+'" data-i="'+i+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[r.ico]+'</svg><div><b>'+(i+1)+' · '+r.topic+'</b><span>'+(solved(r.id)?'Gelöst – Buchstabe '+r.letter:r.name)+'</span></div></button>').join('');
+  $('#rooms').querySelectorAll('.rt').forEach(b=>b.addEventListener('click',()=>{open(+b.dataset.i);$('#room').scrollIntoView({behavior:'smooth'})}));
+  $('#pProg').textContent=st.solved.length+' von 8 Bannern';
+  $('#pHint').textContent='Hinweise '+totalHints();
+}
+
+function reward(r){return '<div class="reward"><div class="big">'+r.letter+'</div><div><b>Banner gehisst!</b><br>Raum '+(ROOMS.indexOf(r)+1)+' ist repariert. Dein Buchstabe: <b>'+r.letter+'</b>.</div></div>'}
+
+function win(r){
+  if(!solved(r.id)){st.solved.push(r.id);save()}
+  $('#res').innerHTML=reward(r);chrome();
+}
+
+function open(i){
+  st.cur=i;save();const r=ROOMS[i];
+  let h='<div class="rh"><svg viewBox="0 0 24 24" width="40" height="40" style="fill:none;stroke:var(--blue);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round" aria-hidden="true">'+ICON[r.ico]+'</svg><h2>Raum '+(i+1)+': '+r.name+'</h2><span class="tag'+(r.vt?' vt':'')+'">'+r.topic+' · '+(r.vt?'Vertiefung':'Lehrplan')+'</span></div>';
+  h+='<div class="cols"><article class="panel wis"><h3>Wissens-Rolle</h3>'+r.wis+'</article><div class="panel"><h3>Aufgabe</h3>'+(r.extra||'')+'<p class="ti">'+r.intro+'</p><div id="task"></div><div class="hints" id="hints"></div><div class="cb" id="hb"></div><div id="res">'+(solved(r.id)?reward(r):'')+'</div></div></div>';
+  $('#roomIn').innerHTML=h;
+  if(r.type==='match')taskMatch(r);else if(r.type==='hot')taskHot(r);else taskSort(r);
+  hintUI(r);bindExtra(r);chrome();
+}
+
+function hintUI(r){
+  const k=st.hints[r.id]||0;
+  $('#hints').innerHTML=r.hints.slice(0,k).map((t,j)=>'<p><b>Hinweis '+(j+1)+':</b> '+t+'</p>').join('');
+  $('#hb').innerHTML=k<r.hints.length?'<button class="ghost" id="hbtn">Hinweis '+(k+1)+' anzeigen</button>':'';
+  const b=$('#hbtn');if(b)b.addEventListener('click',()=>{st.hints[r.id]=k+1;save();hintUI(r);chrome()});
+}
+
+function taskSort(r){
+  const box=$('#task');
+  box.innerHTML='<ol class="sl">'+r.items.map((it,i)=>it.head?'<li class="sh">'+it.head+'</li>':'<li class="si" data-i="'+i+'"><p>'+it.t+'</p><div class="ob">'+(it.o||r.opts).map((x,j)=>'<button class="op" data-j="'+j+'">'+x+'</button>').join('')+'</div><p class="why" hidden></p></li>').join('')+'</ol><div class="cb"><button class="go" id="chk">Prüfen</button></div><p class="msg" id="msg"></p>';
+  box.querySelectorAll('.si').forEach(li=>li.addEventListener('click',e=>{const b=e.target.closest('.op');if(!b)return;li.querySelectorAll('.op').forEach(x=>x.classList.toggle('on',x===b));li.dataset.c=b.dataset.j;li.classList.remove('ok','bad');li.querySelector('.why').hidden=true}));
+  $('#chk').addEventListener('click',()=>{
+    let miss=0,wrong=0;
+    box.querySelectorAll('.si').forEach(li=>{const it=r.items[+li.dataset.i],w=li.querySelector('.why');
+      if(li.dataset.c===undefined){miss++;return}
+      const ok=+li.dataset.c===it.a;li.classList.toggle('ok',ok);li.classList.toggle('bad',!ok);
+      w.hidden=false;w.textContent=ok?it.why:'Noch nicht richtig. Lies die Wissens-Rolle noch einmal.';if(!ok)wrong++});
+    const m=$('#msg');
+    if(miss){m.className='msg no';m.textContent='Du hast noch '+miss+' Aufgabe(n) nicht beantwortet.'}
+    else if(wrong){m.className='msg no';m.textContent=wrong+' Antwort(en) sind noch falsch. Korrigiere die roten Felder.'}
+    else{m.className='msg good';m.textContent='Alles richtig!';win(r)}
+  });
+}
+
+function taskMatch(r){
+  const L=r.pairs.map((p,i)=>i).sort(()=>Math.random()-.5),R=r.pairs.map((p,i)=>i).sort(()=>Math.random()-.5);
+  const box=$('#task');let sel=null,left=r.pairs.length;
+  box.innerHTML='<div class="mt"><div style="display:grid;gap:8px;align-content:start">'+L.map(i=>'<button data-t="'+i+'">'+r.pairs[i][0]+'</button>').join('')+'</div><div style="display:grid;gap:8px">'+R.map(i=>'<button data-d="'+i+'">'+r.pairs[i][1]+'</button>').join('')+'</div></div><p class="msg" id="msg"></p>';
+  box.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('ok'))return;box.querySelectorAll('[data-t]').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');sel=b}));
+  box.querySelectorAll('[data-d]').forEach(b=>b.addEventListener('click',()=>{
+    if(b.classList.contains('ok'))return;const m=$('#msg');
+    if(!sel){m.className='msg no';m.textContent='Wähle zuerst links einen Begriff.';return}
+    if(sel.dataset.t===b.dataset.d){sel.classList.remove('sel');sel.classList.add('ok');b.classList.add('ok');sel=null;left--;m.className='msg good';m.textContent=left?'Richtig! Noch '+left+' Paar(e).':'Alle Paare gefunden!';if(!left)win(r)}
+    else{b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');m.className='msg no';m.textContent='Passt nicht. Versuch es noch einmal.'}
+  }));
+}
+
+function taskHot(r){
+  const box=$('#task');box.innerHTML=r.mail+'<p class="msg" id="msg"></p>';
+  const got=new Set();
+  const hit=sp=>{const k=sp.dataset.k,m=$('#msg');
+    if(!r.flags[k]){m.className='msg no';m.textContent=r.neutral;return}
+    if(got.has(k))return;got.add(k);sp.classList.add('f');
+    const li=document.createElement('li');li.textContent=r.flags[k];$('#found').appendChild(li);
+    m.className='msg good';m.textContent=got.size+' von 7 Warnzeichen gefunden.';
+    if(got.size===r.need)win(r);
+  };
+  box.querySelectorAll('.hs').forEach(sp=>{sp.addEventListener('click',()=>hit(sp));sp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();hit(sp)}})});
+}
+
+const COMMON=['hallo','passwort','password','qwertz','qwerty','123456','sommer','winter','fussball','fußball','schatz','geheim','admin','iloveyou','love','pokemon','minecraft'];
+function pwCheck(v){
+  if(!v)return{b:0,t:'Noch nichts eingegeben.'};
+  let pool=0;if(/[a-zäöüß]/.test(v))pool+=30;if(/[A-ZÄÖÜ]/.test(v))pool+=29;if(/\d/.test(v))pool+=10;if(/[^A-Za-zÄÖÜäöüß\d]/.test(v))pool+=33;
+  let bits=v.length*Math.log2(pool||1);
+  const low=v.toLowerCase().replace(/@/g,'a').replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/\$/g,'s');
+  let note='';
+  if(COMMON.some(w=>low.includes(w))){bits=Math.min(bits,22);note=' Enthält ein sehr beliebtes Wort.'}
+  else if(/^[A-Za-zÄÖÜäöüß]+\d{1,4}[^A-Za-z\d]?$/.test(v)){bits=Math.min(bits,32);note=' Typisches Muster: Wort + Zahl.'}
+  const sec=Math.pow(2,bits)/2/1e10;
+  const f=sec<1?'weniger als 1 Sekunde':sec<3600?Math.round(sec/60)+' Minuten':sec<86400*2?Math.round(sec/3600)+' Stunden':sec<3.15e7*2?Math.round(sec/86400)+' Tage':sec<3.15e7*1e6?Math.round(sec/3.15e7).toLocaleString('de-DE')+' Jahre':'mehr als eine Million Jahre';
+  return{b:bits,t:v.length+' Zeichen. Knackzeit etwa: '+f+'.'+note};
+}
+
+function bindExtra(r){
+  if(r.id==='pw'){const i=$('#pw'),m=$('#pwm'),t=$('#pwt');i.addEventListener('input',()=>{const c=pwCheck(i.value),p=Math.min(100,c.b/90*100);m.style.width=p+'%';m.style.background=c.b<40?'var(--bad)':c.b<65?'var(--gold)':'var(--ok)';t.textContent=c.t})}
+  if(r.id==='2fa'){$('#atk').addEventListener('click',()=>{const on=$('#fa').checked,o=$('#atr');o.style.color=on?'var(--ok)':'var(--bad)';o.textContent=on?'Malwarius tippt dein Passwort ein … „Bitte Code aus der App eingeben.“ Den hat nur dein Handy. Zugriff verweigert!':'Malwarius tippt dein Passwort ein … und ist drin. Er kann jetzt Nachrichten in deinem Namen schreiben.'})}
+  if(r.id==='vpn'){const c=$('#vp'),up=()=>{const on=c.checked;$('#net').classList.toggle('vpn',on);$('#vs').classList.toggle('off',!on);
+    $('#s1').innerHTML=on?'Laptop-07 ist mit <code>vpn.beispiel.de</code> verbunden. Inhalt: <code>x8#kQ!7zr…</code> – unlesbar.':'Laptop-07 besucht <code>chat.beispiel.de</code>, <code>schule.beispiel.de</code>, <code>spiele.beispiel.de</code>. Inhalte bei https verschlüsselt.';
+    $('#s2').innerHTML=on?'Anfrage von der IP-Adresse des VPN-Servers. Dein Standort bleibt verborgen.':'Anfrage von der IP-Adresse des Cafés. Daraus lässt sich der ungefähre Standort ablesen.'};c.addEventListener('change',up);up()}
+}
+
+function tick(){const e=(st.end||Date.now())-st.start,s=Math.floor(e/1000);$('#pTime').textContent='Zeit '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+function showWin(){
+  const w=$('#win');w.hidden=false;const s=Math.floor((st.end-st.start)/1000),h=totalHints();
+  $('#wstat').textContent='Du hast alle 8 Schutzanlagen repariert – in '+Math.floor(s/60)+' Minuten und '+(s%60)+' Sekunden mit '+h+' Hinweis'+(h===1?'':'en')+'. '+(h===0?'Meisterwache: ganz ohne Hilfe!':h<=4?'Starke Leistung!':'Gut gemacht – und Hilfe holen ist auch klug.');
+  document.querySelectorAll('#amp button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.amp));
+}
+
+function start(d){
+  try{const s=d&&d.solved?d:JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.solved))st=Object.assign(st,s)}catch(e){}
+  open(st.cur||0);if(st.end)showWin();tick();setInterval(tick,1000);
+  $('#gform').addEventListener('submit',e=>{e.preventDefault();const v=$('#code').value.trim().toUpperCase(),m=$('#gmsg');
+    if(st.solved.length<8){m.textContent='Noch nicht alle Banner gehisst: '+st.solved.length+' von 8. Löse zuerst alle Räume.';return}
+    if(v!=='BOLLWERK'){m.textContent='Das Tor bleibt zu. Lies die Buchstaben in der Reihenfolge 1 bis 8.';return}
+    m.textContent='Das Fallgitter hebt sich …';if(!st.end)st.end=Date.now();save();chrome();showWin();setTimeout(()=>$('#win').scrollIntoView({behavior:'smooth'}),900)});
+  document.querySelectorAll('#amp button').forEach(b=>b.addEventListener('click',()=>{st.amp=b.dataset.v;save();showWin();$('#ampm').textContent=b.dataset.v==='r'?'Sprich deine Lehrkraft an oder wiederhole die Räume mit den meisten Hinweisen.':'Danke für deine Rückmeldung!'}));
+  $('#reset').addEventListener('click',()=>{st={solved:[],hints:{},start:Date.now(),end:null,cur:0,amp:''};save();$('#win').hidden=true;$('#gmsg').textContent='';$('#code').value='';open(0)});
+  window.claude?.hot?.snapshot?.(()=>st);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
